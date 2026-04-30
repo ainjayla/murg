@@ -16,7 +16,7 @@ QMC5883P compass;
 TinyGPSPlus gps;
 Adafruit_SSD1306 display(128, 32, &Wire, -1);
 
-#define DEBUG
+// #define DEBUG
 
 float pitchf = 0;
 float rollf = 0;
@@ -131,28 +131,33 @@ void loop() {
   }
   display.display();
 
-#ifndef DEBUG
+  // #ifndef DEBUG
   Serial.print(rollf);
   Serial.print("/");
   Serial.print(pitchf);
   Serial.print("/");
   Serial.print("/");
-  Serial.println(heading);
-#endif
+  Serial.print(heading);
+  Serial.print("/");
+  Serial.print(gps.location.lat(), 6);
+  Serial.print("/");
+  Serial.println(gps.location.lng(), 6);
+  // #endif
 
   float temperature = bmp.readTemperature();
   float pressure = bmp.readPressure() / 100;
   float altitude = bmp.readAltitude(PRESSURE_SEA_LEVEL * 100);
 #ifdef DEBUG
-  Serial.print(F("Temperature: "));
-  Serial.print(temperature);
-  Serial.println(F(" C"));
-  Serial.print(F("Pressure: "));
-  Serial.print(pressure);
-  Serial.println(F(" hPa"));
-  Serial.print(F("Altitude: "));
-  Serial.print(altitude);
-  Serial.println(F(" m"));
+  /*
+    Serial.print(F("Temperature: "));
+    Serial.print(temperature);
+    Serial.println(F(" C"));
+    Serial.print(F("Pressure: "));
+    Serial.print(pressure);
+    Serial.println(F(" hPa"));
+    Serial.print(F("Altitude: "));
+    Serial.print(altitude);
+    Serial.println(F(" m"));*/
   // delay(500);
 #endif
 }
