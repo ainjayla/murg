@@ -1,38 +1,46 @@
-#include <Arduino.h>
 #include <Adafruit_BMP085.h>
 #include <Adafruit_MPU6050.h>
 #include <Adafruit_SSD1306.h>
-#include <qmc5883p.h>
+#include <Arduino.h>
+#include <SoftwareSerial.h>
+#include <TinyGPS++.h>
 #include <Wire.h>
-#include <util.h>
+#include <qmc5883p.h>
 
 #define PRESSURE_SEA_LEVEL 1013.7
 
+SoftwareSerial serial(3, 4);
 Adafruit_BMP085 bmp;
 Adafruit_MPU6050 mpu;
 QMC5883P compass;
+TinyGPSPlus gps;
 Adafruit_SSD1306 display(128, 32, &Wire, -1);
+
+#define DEBUG
 
 float pitchf = 0;
 float rollf = 0;
 
 void setup() {
   Serial.begin(9600);
-  while (!Serial) {
-    delay(10);
-  }
+  delay(100);
+  serial.begin(9600);
 
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   display.clearDisplay();
   display.display();
 
   if (!mpu.begin()) {
-    debugln("Failed to find MPU6050");
+#ifdef DEBUG
+    Serial.println(F("Failed to find MPU6050"));
+#endif
     while (true) {
       delay(10);
     }
   }
-  debugln("MPU6050 is ready to go");
+#ifdef DEBUG
+  Serial.println(F("MPU6050 is ready to go"));
+#endif
   mpu.setHighPassFilter(MPU6050_HIGHPASS_0_63_HZ);
   mpu.setMotionDetectionThreshold(1);
   mpu.setMotionDetectionDuration(20);
@@ -53,20 +61,28 @@ void setup() {
   Wire.endTransmission();
 
   if (!compass.begin()) {
-    debugln("Failed to find QMC5883P");
+#ifdef DEBUG
+    Serial.println(F("Failed to find QMC5883P"));
+#endif
     while (true) {
       delay(10);
     }
   }
-  debugln("QMC5883P is ready to go");
-  
+#ifdef DEBUG
+  Serial.println(F("QMC5883P is ready to go"));
+#endif
+
   if (!bmp.begin()) {
-    debugln("Failed to find BMP180");
+#ifdef DEBUG
+    Serial.println(F("Failed to find BMP180"));
+#endif
     while (true) {
       delay(10);
     }
   }
-  debugln("BMP180 is ready to go");
+#ifdef DEBUG
+  Serial.println(F("BMP180 is ready to go"));
+#endif
   delay(100);
 }
 
@@ -88,6 +104,10 @@ void loop() {
     heading = compass.getHeadingDeg();
   }
 
+  while (serial.available() > 0) {
+    gps.encode(serial.read());
+  }
+
   display.clearDisplay();
   display.setTextColor(WHITE);
   display.setCursor(0, 0);
@@ -99,30 +119,40 @@ void loop() {
   display.setCursor(80, 0);
   display.print("H: ");
   display.print(int(heading));
+  display.setCursor(0, 16);
+  if (gps.location.isValid()) {
+    display.print("Lat: ");
+    display.print(gps.location.lat(), 6);
+    display.setCursor(0, 24);
+    display.print("Lng: ");
+    display.print(gps.location.lng(), 6);
+  } else {
+    display.print("No GPS fix");
+  }
   display.display();
 
-  #ifndef DEBUG
-    Serial.print(rollf);
-    Serial.print("/");
-    Serial.print(pitchf);
-    Serial.print("/");
-    Serial.print("/");
-    Serial.println(heading);
-  #endif
+#ifndef DEBUG
+  Serial.print(rollf);
+  Serial.print("/");
+  Serial.print(pitchf);
+  Serial.print("/");
+  Serial.print("/");
+  Serial.println(heading);
+#endif
 
   float temperature = bmp.readTemperature();
   float pressure = bmp.readPressure() / 100;
   float altitude = bmp.readAltitude(PRESSURE_SEA_LEVEL * 100);
-  debug("Temperature: ");
-  debug(temperature);
-  debugln(" C");
-  debug("Pressure: ");
-  debug(pressure);
-  debugln(" hPa");
-  debug("Altitude: ");
-  debug(altitude);
-  debugln(" m");
-  #ifdef DEBUG
-    delay(2000);
-  #endif
+#ifdef DEBUG
+  Serial.print(F("Temperature: "));
+  Serial.print(temperature);
+  Serial.println(F(" C"));
+  Serial.print(F("Pressure: "));
+  Serial.print(pressure);
+  Serial.println(F(" hPa"));
+  Serial.print(F("Altitude: "));
+  Serial.print(altitude);
+  Serial.println(F(" m"));
+  // delay(500);
+#endif
 }
