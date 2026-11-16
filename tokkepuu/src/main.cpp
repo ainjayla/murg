@@ -1,6 +1,9 @@
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
 #include <Arduino.h>
 #include <IRremote.h>
 #include <Servo.h>
+#include <Wire.h>
 
 #define RED 6
 #define YELLOW 5
@@ -16,10 +19,14 @@
 #define UP 70
 #define DOWN 150
 
+#define ARROW_UP 0xE718FF00
+#define ARROW_DOWN 0xAD52FF00
+
 float average = 0;
 bool isUp = false;
 
 Servo servo;
+Adafruit_SSD1306 display(128, 32, &Wire, -1);
 
 float distance();
 void red();
@@ -27,6 +34,7 @@ void yellow();
 void green();
 void up();
 void down();
+void show(int seconds = -1);
 
 void setup() {
   Serial.begin(9600);
@@ -36,9 +44,18 @@ void setup() {
   pinMode(TRIGGER, OUTPUT);
   pinMode(ECHO, INPUT_PULLUP);
   servo.attach(SERVO);
-  IrReceiver.begin(IR, ENABLE_LED_FEEDBACK);
   servo.write(DOWN);
+  IrReceiver.begin(IR, ENABLE_LED_FEEDBACK);
+  Wire.begin();
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    Serial.println("Failed to start OLED");
+  } else {
+    Serial.println("OLED is ready to go");
+    display.setTextColor(SSD1306_WHITE);
+    display.clearDisplay();
+  }
   red();
+  show();
 }
 
 void loop() {
@@ -67,21 +84,27 @@ void loop() {
       red();
     }
   }
-
   if (IrReceiver.decode()) {
-    if (IrReceiver.decodedIRData.decodedRawData == 0xE718FF00) {
+    uint32_t code = IrReceiver.decodedIRData.decodedRawData;
+    if (code == ARROW_UP) {
       if (!isUp) {
         Serial.println("UP");
         up();
       }
       green();
     }
+    if (code == ARROW_DOWN) {
+      if (isUp) {
+        Serial.println("DOWN");
+        down();
+      }
+      red();
+    }
     Serial.println(IrReceiver.decodedIRData.decodedRawData, HEX);
     IrReceiver.printIRResultShort(&Serial);
     IrReceiver.printIRSendUsage(&Serial);
     IrReceiver.resume();
   }
-
   average = 0;
 }
 
@@ -120,11 +143,18 @@ void up() {
     delay(15);
   }
   isUp = true;
+  show();
 }
 
 void down() {
   unsigned long start = millis();
+  int last = -1;
   while (millis() - start < 10000) {
+    int seconds = (10000 - (millis() - start) + 999) / 1000;
+    if (seconds != last) {
+      show(seconds);
+      last = seconds;
+    }
     if (IrReceiver.decode()) {
       if (IrReceiver.decodedIRData.decodedRawData == 0xAD52FF00) {
         Serial.println(IrReceiver.decodedIRData.decodedRawData, HEX);
@@ -141,4 +171,29 @@ void down() {
     delay(15);
   }
   isUp = false;
+  show();
+}
+
+void show(int seconds) {
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  if (isUp) {
+    if (seconds >= 0) {
+      display.setTextSize(2);
+      display.setCursor(8, 8);
+      display.print(F("UP"));
+      display.setCursor(67, 8);
+      display.print(seconds);
+      display.print(F("s"));
+    } else {
+      display.setTextSize(3);
+      display.setCursor(46, 5);
+      display.print(F("UP"));
+    }
+  } else {
+    display.setTextSize(3);
+    display.setCursor(20, 5);
+    display.print(F("DOWN"));
+  }
+  display.display();
 }

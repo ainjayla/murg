@@ -22,7 +22,7 @@ float pitchf = 0;
 float rollf = 0;
 
 void setup() {
-  Serial.begin(9600);
+  Serial.begin(115200);
   delay(100);
   serial.begin(9600);
 
