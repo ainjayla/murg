@@ -9,12 +9,18 @@
 
 #define PRESSURE_SEA_LEVEL 1013.7
 
-SoftwareSerial serial(3, 4);
+SoftwareSerial serial(4, 3);
 Adafruit_BMP085 bmp;
 Adafruit_MPU6050 mpu;
 QMC5883P compass;
 TinyGPSPlus gps;
 Adafruit_SSD1306 display(128, 32, &Wire, -1);
+
+const float SCALE_AVG = 0.285f;
+const float SCALE_X = 0.286f;
+const float SCALE_Y = 0.285f;
+
+const float MAG_DECLINATION_DEG = 11.0f;
 
 // #define DEBUG
 
@@ -71,6 +77,7 @@ void setup() {
 #ifdef DEBUG
   Serial.println(F("QMC5883P is ready to go"));
 #endif
+  compass.setHardIronOffsets(-1.220f, 0.064f);
 
   if (!bmp.begin()) {
 #ifdef DEBUG
@@ -101,12 +108,16 @@ void loop() {
   float xyz[3];
   float heading = 0;
   if (compass.readXYZ(xyz)) {
-    heading = compass.getHeadingDeg();
+    heading = compass.getHeadingDeg(MAG_DECLINATION_DEG);
   }
 
   while (serial.available() > 0) {
     gps.encode(serial.read());
   }
+
+  float temperature = bmp.readTemperature();
+  float pressure = bmp.readPressure() / 100;
+  float altitude = bmp.readAltitude(PRESSURE_SEA_LEVEL * 100);
 
   display.clearDisplay();
   display.setTextColor(WHITE);
@@ -141,12 +152,15 @@ void loop() {
   Serial.print("/");
   Serial.print(gps.location.lat(), 6);
   Serial.print("/");
-  Serial.println(gps.location.lng(), 6);
+  Serial.print(gps.location.lng(), 6);
+  Serial.print("/");
+  Serial.print(temperature);
+  Serial.print("/");
+  Serial.print(pressure);
+  Serial.print("/");
+  Serial.println(altitude);
   // #endif
 
-  float temperature = bmp.readTemperature();
-  float pressure = bmp.readPressure() / 100;
-  float altitude = bmp.readAltitude(PRESSURE_SEA_LEVEL * 100);
 #ifdef DEBUG
   /*
     Serial.print(F("Temperature: "));
